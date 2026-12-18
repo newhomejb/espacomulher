@@ -413,39 +413,19 @@
                         <button onclick="setAdminFilter('recusado')" data-filter="recusado" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-muted border border-sand hover:bg-sand transition">Recusadas</button>
                         <button onclick="setAdminFilter('todas')" data-filter="todas" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-muted border border-sand hover:bg-sand transition">Todas</button>
                     </div>
-                    <select id="admin-space-filter" onchange="renderAdminBookings()" class="rounded-2xl border border-sand bg-white px-3.5 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
-                        <option value="todos">Todos os espaços</option>
-                        <option value="Espaço Manicure">Espaço Manicure</option>
-                        <option value="Espaço Cabelo - Cadeira 1">Espaço Cabelo - Cadeira 1</option>
-                        <option value="Espaço Cabelo - Cadeira 2">Espaço Cabelo - Cadeira 2</option>
-                        <option value="Espaço Massagem - Cama 1">Espaço Massagem - Cama 1</option>
-                        <option value="Espaço Massagem - Cama 2">Espaço Massagem - Cama 2</option>
-                    </select>
-                </div>
-
-                <div id="admin-bookings-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <!-- Renderizado via JS -->
-                </div>
-            </div>
-
-            <!-- Sub-seção: Lista de Moradores -->
-            <div id="admin-residents-section" class="hidden">
-                <div class="bg-white rounded-3xl border border-sand overflow-hidden shadow-sm">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="bg-cream border-b border-sand text-xs uppercase tracking-wider text-muted">
-                                    <th class="px-5 py-3.5 font-medium">Nome</th>
-                                    <th class="px-5 py-3.5 font-medium">Unidade</th>
-                                    <th class="px-5 py-3.5 font-medium">WhatsApp</th>
-                                    <th class="px-5 py-3.5 font-medium">E-mail</th>
-                                    <th class="px-5 py-3.5 font-medium">Perfil</th>
-                                </tr>
-                            </thead>
-                            <tbody id="admin-residents-tbody" class="divide-y divide-sand text-sm">
-                                <!-- Renderizado via JS -->
-                            </tbody>
-                        </table>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="clear-rejected-btn" onclick="confirmClearRejected()" class="hidden items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <span>Zerar recusadas</span>
+                        </button>
+                        <select id="admin-space-filter" onchange="renderAdminBookings()" class="rounded-2xl border border-sand bg-white px-3.5 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                            <option value="todos">Todos os espaços</option>
+                            <option value="Espaço Manicure">Espaço Manicure</option>
+                            <option value="Espaço Cabelo - Cadeira 1">Espaço Cabelo - Cadeira 1</option>
+                            <option value="Espaço Cabelo - Cadeira 2">Espaço Cabelo - Cadeira 2</option>
+                            <option value="Espaço Massagem - Cama 1">Espaço Massagem - Cama 1</option>
+                            <option value="Espaço Massagem - Cama 2">Espaço Massagem - Cama 2</option>
+                        </select>
                     </div>
                 </div>
             </div>
@@ -1250,140 +1230,38 @@
         };
 
         function updateAdminStats() {
+            const rejectedCount = allBookings.filter(b => b.status === 'recusado').length;
             document.getElementById('stat-pending').textContent = allBookings.filter(b => b.status === 'pendente').length;
             document.getElementById('stat-approved').textContent = allBookings.filter(b => b.status === 'aprovado').length;
-            document.getElementById('stat-rejected').textContent = allBookings.filter(b => b.status === 'recusado').length;
+            document.getElementById('stat-rejected').textContent = rejectedCount;
             document.getElementById('stat-residents').textContent = allResidents.length;
+
+            const clearBtn = document.getElementById('clear-rejected-btn');
+            if (clearBtn) {
+                clearBtn.classList.toggle('hidden', rejectedCount === 0);
+                clearBtn.classList.toggle('inline-flex', rejectedCount > 0);
+            }
         }
 
-        function renderAdminBookings() {
-            const container = document.getElementById('admin-bookings-list');
-            const spaceFilterEl = document.getElementById('admin-space-filter');
-            const spaceFilter = spaceFilterEl ? spaceFilterEl.value : 'todos';
-
-            let filtered = currentAdminFilter === 'todas'
-                ? allBookings
-                : allBookings.filter(b => b.status === currentAdminFilter);
-
-            if (spaceFilter !== 'todos') {
-                filtered = filtered.filter(b => b.space === spaceFilter);
-            }
-
-            if (filtered.length === 0) {
-                container.innerHTML = `
-                    <div class="col-span-full bg-white rounded-3xl border border-sand p-8 text-center">
-                        <p class="text-sm text-muted">Nenhuma reserva encontrada neste filtro.</p>
-                    </div>
-                `;
-                return;
-            }
-
-            const statusConfig = {
-                pendente: { label: 'Pendente', cls: 'bg-amber-100 text-amber-800 border-amber-200' },
-                aprovado: { label: 'Aprovado', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
-                recusado: { label: 'Recusado', cls: 'bg-rose-100 text-rose-800 border-rose-200' }
-            };
-
-            container.innerHTML = filtered.map(b => {
-                const st = statusConfig[b.status] || statusConfig.pendente;
-                return `
-                    <div class="bg-white rounded-3xl border border-sand p-5 shadow-sm flex flex-col justify-between gap-4">
-                        <div>
-                            <div class="flex items-start justify-between gap-2 mb-3">
-                                <div>
-                                    <span class="inline-block text-[11px] font-semibold text-wine bg-terracotta-light px-2.5 py-0.5 rounded-full mb-1.5">${b.space || 'Espaço Mulher'}</span>
-                                    <p class="text-base font-semibold text-wine">${formatDateBR(b.date)} • ${b.slotLabel}</p>
-                                    <p class="text-xs text-muted">${b.slotTime}</p>
-                                </div>
-                                <span class="text-xs font-semibold px-3 py-1 rounded-full border ${st.cls}">
-                                    ${st.label}
-                                </span>
-                            </div>
-                            <div class="space-y-1.5 text-sm">
-                                <p class="text-ink font-medium">${b.residentName} <span class="text-muted font-normal">(${b.residentUnit})</span></p>
-                                <p class="text-xs text-muted flex items-center gap-1.5">
-                                    <i data-lucide="phone" class="w-3.5 h-3.5"></i> ${b.residentPhone}
-                                </p>
-                                <p class="text-xs text-ink/80 bg-cream px-3 py-2 rounded-xl mt-2">
-                                    <strong>Motivo:</strong> ${b.reason}
-                                </p>
-                                ${b.adminNote ? `
-                                    <p class="text-xs text-wine bg-terracotta-light/60 px-3 py-2 rounded-xl mt-1.5">
-                                        <strong>Obs:</strong> ${b.adminNote}
-                                    </p>
-                                ` : ''}
-                            </div>
-                        </div>
-
-                        <div class="flex gap-2.5 pt-3 border-t border-sand">
-                            ${b.status === 'aprovado' ? `
-                                <button onclick="updateBookingStatus('${b.id}', 'pendente')" class="flex-1 py-2.5 px-3 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-medium transition flex items-center justify-center gap-1.5">
-                                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-                                    Cancelar aprovação
-                                </button>
-                            ` : ''}
-                            ${b.status !== 'aprovado' ? `
-                                <button onclick="updateBookingStatus('${b.id}', 'aprovado')" class="flex-1 py-2.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition flex items-center justify-center gap-1.5">
-                                    <i data-lucide="check" class="w-4 h-4"></i>
-                                    Aprovar
-                                </button>
-                            ` : ''}
-                            ${b.status !== 'recusado' ? `
-                                <button onclick="updateBookingStatus('${b.id}', 'recusado')" class="flex-1 py-2.5 px-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-medium transition flex items-center justify-center gap-1.5">
-                                    <i data-lucide="x" class="w-4 h-4"></i>
-                                    Recusar
-                                </button>
-                            ` : ''}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-
-            lucide.createIcons();
-        }
-
-        window.updateBookingStatus = (bookingId, newStatus) => {
-            const modalConfig = {
-                aprovado: {
-                    title: 'Aprovar reserva?',
-                    subtitle: 'O horário ficará confirmado e bloqueado para outros moradores.',
-                    confirmText: 'Confirmar Aprovação',
-                    toast: 'Reserva aprovada com sucesso!',
-                    toastType: 'success'
-                },
-                pendente: {
-                    title: 'Cancelar aprovação?',
-                    subtitle: 'A reserva voltará para o status Pendente. Você pode informar um motivo opcional para o(a) morador(a).',
-                    confirmText: 'Sim, voltar para Pendente',
-                    toast: 'Aprovação cancelada. A reserva voltou para Pendente.',
-                    toastType: 'warning'
-                },
-                recusado: {
-                    title: 'Recusar reserva?',
-                    subtitle: 'Você pode informar um motivo opcional para o(a) morador(a).',
-                    confirmText: 'Confirmar Recusa',
-                    toast: 'Reserva recusada.',
-                    toastType: 'info'
-                }
-            };
-
-            const cfg = modalConfig[newStatus] || modalConfig.pendente;
+        window.confirmClearRejected = () => {
+            const rejectedBookings = allBookings.filter(b => b.status === 'recusado');
+            if (rejectedBookings.length === 0) return;
 
             openModal({
-                title: cfg.title,
-                subtitle: cfg.subtitle,
-                confirmText: cfg.confirmText,
-                showInput: true,
-                onConfirm: async (note) => {
+                title: 'Zerar reservas recusadas?',
+                subtitle: `Tem certeza que deseja excluir permanentemente ${rejectedBookings.length} reserva(s) recusada(s)?`,
+                confirmText: 'Sim, excluir todas',
+                onConfirm: async () => {
                     try {
-                        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId), {
-                            status: newStatus,
-                            adminNote: note
-                        });
-                        showToast(cfg.toast, cfg.toastType);
+                        await Promise.all(
+                            rejectedBookings.map(b =>
+                                deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', b.id))
+                            )
+                        );
+                        showToast('Reservas recusadas removidas com sucesso!', 'success');
                     } catch (err) {
-                        console.error(err);
-                        showToast('Erro ao atualizar o status da reserva.', 'error');
+                        console.error('Erro ao zerar recusadas:', err);
+                        showToast('Não foi possível excluir todas as recusadas.', 'error');
                     }
                 }
             });
