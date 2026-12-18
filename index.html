@@ -327,6 +327,30 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Agenda Geral / Calendário de Reservas (visível para todos os moradores) -->
+            <div class="bg-white rounded-3xl border border-sand p-5 sm:p-6 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-lg font-semibold text-wine flex items-center gap-2">
+                            <i data-lucide="calendar-days" class="w-5 h-5 text-terracotta"></i>
+                            Agenda Geral do Espaço
+                        </h3>
+                        <p class="text-xs text-muted mt-0.5">Confira as datas e horários já reservados ou pendentes de aprovação.</p>
+                    </div>
+                    <select id="public-space-filter" onchange="renderPublicAgenda()" class="rounded-2xl border border-sand bg-cream/50 px-3.5 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                        <option value="todos">Todos os espaços</option>
+                        <option value="Espaço Manicure">Espaço Manicure</option>
+                        <option value="Espaço Cabelo - Cadeira 1">Espaço Cabelo - Cadeira 1</option>
+                        <option value="Espaço Cabelo - Cadeira 2">Espaço Cabelo - Cadeira 2</option>
+                        <option value="Espaço Massagem - Cama 1">Espaço Massagem - Cama 1</option>
+                        <option value="Espaço Massagem - Cama 2">Espaço Massagem - Cama 2</option>
+                    </select>
+                </div>
+                <div id="public-agenda-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <!-- Renderizado via JS -->
+                </div>
+            </div>
         </section>
 
         <!-- 3. PAINEL DO GESTOR / ADMINISTRAÇÃO -->
@@ -363,6 +387,9 @@
                 <div class="bg-white rounded-3xl border border-sand p-4">
                     <p class="text-xs text-muted font-medium">Moradores</p>
                     <p id="stat-residents" class="text-2xl font-bold text-wine mt-1">0</p>
+                </div>
+            </div>
+
             <!-- Abas do Gestor: Reservas vs Moradores vs Configurações -->
             <div class="flex gap-2 border-b border-sand pb-3 overflow-x-auto">
                 <button id="admin-tab-bookings" onclick="switchAdminTab('bookings')" class="px-4 py-2 rounded-xl text-sm font-medium bg-wine text-white transition whitespace-nowrap">
@@ -514,14 +541,7 @@
 
         // Configuração do Ambiente (Firebase injetado automaticamente)
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'espaco-mulher-condo';
-        const firebaseConfig = {
-  apiKey: "AIzaSyBul5FNSSdw7LMbpsOm5vy9yTLOq4q4vB4",
-  authDomain: "espaco-mulher-newhome.firebaseapp.com",
-  projectId: "espaco-mulher-newhome",
-  storageBucket: "espaco-mulher-newhome.firebasestorage.app",
-  messagingSenderId: "30084327054",
-  appId: "1:30084327054:web:63b106f5539bd7340acbdf"
-};
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
 
         let app, db, auth;
         let firebaseUser = null;
@@ -711,6 +731,7 @@
                 if (currentProfile) {
                     renderTimeSlots();
                     renderMyBookings();
+                    renderPublicAgenda();
                     renderAdminBookings();
                     updateAdminStats();
                 }
@@ -757,6 +778,7 @@
                 residentView.classList.remove('hidden');
                 renderTimeSlots();
                 renderMyBookings();
+                renderPublicAgenda();
             }
             lucide.createIcons();
         }
@@ -1056,6 +1078,59 @@
 
             lucide.createIcons();
         }
+
+        // Renderizar Agenda Geral (datas e horários já reservados ou pendentes)
+        window.renderPublicAgenda = () => {
+            const container = document.getElementById('public-agenda-list');
+            if (!container) return;
+
+            const spaceFilterEl = document.getElementById('public-space-filter');
+            const spaceFilter = spaceFilterEl ? spaceFilterEl.value : 'todos';
+            const today = getTodayStr();
+
+            let reserved = allBookings.filter(b => 
+                b.date >= today && 
+                (b.status === 'aprovado' || b.status === 'pendente')
+            );
+
+            if (spaceFilter !== 'todos') {
+                reserved = reserved.filter(b => b.space === spaceFilter);
+            }
+
+            if (reserved.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full bg-cream/60 rounded-2xl border border-sand p-6 text-center">
+                        <p class="text-sm text-muted">Nenhum horário reservado ou pendente a partir de hoje.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = reserved.map(b => {
+                const isApproved = b.status === 'aprovado';
+                const badgeCls = isApproved
+                    ? 'bg-rose-100 text-rose-700 border-rose-200'
+                    : 'bg-amber-100 text-amber-800 border-amber-200';
+                const badgeLabel = isApproved ? 'Reservado' : 'Pendente';
+
+                return `
+                    <div class="bg-cream/40 rounded-2xl border border-sand p-3.5 flex flex-col justify-between gap-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="text-[11px] font-semibold text-wine bg-terracotta-light px-2.5 py-0.5 rounded-full">
+                                ${b.space || 'Espaço Mulher'}
+                            </span>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${badgeCls}">
+                                ${badgeLabel}
+                            </span>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-ink">${formatDateBR(b.date)} • ${b.slotLabel}</p>
+                            <p class="text-xs text-muted">${b.slotTime}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        };
 
         window.confirmCancelBooking = (bookingId) => {
             openModal({
