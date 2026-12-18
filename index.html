@@ -589,7 +589,7 @@
         ];
 
         // E-mails autorizados como Gestor
-        const ADMIN_EMAILS = ['origemdesign@gmail.com'];
+        const ADMIN_EMAILS = ['origemdesign@gmail.com', 'admin'];
 
         const normalizePhone = (phone) => (phone || '').replace(/\D/g, '');
 
@@ -736,6 +736,24 @@
                     }
                 }
 
+                // Garante a criação do Gestor de Testes (admin / admin) para o síndico
+                const hasTestAdmin = allResidents.some(r => (r.email || '').toLowerCase() === 'admin');
+                if (!hasTestAdmin) {
+                    try {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'residents', 'test-admin-sindico'), {
+                            name: 'Síndico (Teste)',
+                            unit: 'Administração',
+                            phone: '-',
+                            email: 'admin',
+                            password: 'admin',
+                            role: 'gestor',
+                            createdAt: new Date().toISOString()
+                        });
+                    } catch (e) {
+                        console.error("Erro ao criar gestor de testes:", e);
+                    }
+                }
+
                 renderAdminResidents();
                 updateAdminStats();
             }, (error) => {
@@ -747,7 +765,7 @@
                 allBookings = snapshot.docs
                     .map(d => ({ id: d.id, ...d.data() }))
                     .sort((a, b) => (a.date + a.slotId).localeCompare(b.date + b.slotId));
-                
+
                 if (currentProfile) {
                     renderTimeSlots();
                     renderMyBookings();
@@ -782,7 +800,7 @@
 
             const isAdmin = isAdminUser(currentProfile);
             document.getElementById('header-user-info').textContent = `${currentProfile.name} • ${currentProfile.unit}`;
-            
+
             toggleBtn.classList.toggle('hidden', !isAdmin);
             mobileBanner.classList.toggle('hidden', !isAdmin || isAdminViewOpen);
             document.getElementById('toggle-role-label').textContent = isAdminViewOpen ? 'Modo Morador' : 'Painel Gestor';
