@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Espaço Mulher — Agendamento Condominial</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonte Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        cream: '#F5F7F2',
+                        sand: '#E4ECE2',
+                        terracotta: {
+                            DEFAULT: '#1B6B3B',
+                            hover: '#14532D',
+                            light: '#E6F2EA',
+                            soft: '#4B8B5F'
+                        },
+                        wine: '#0F4524',
+                        ink: '#1E2A22',
+                        muted: '#5C6F63',
+                        gold: '#D9B70D',
+                        sky: '#2B6CB0'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F5F7F2;
+            color: #1E2A22;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Scrollbar suave */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F5F7F2;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #B8CBB9;
+            border-radius: 999px;
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased">
+
+    <!-- Notificação / Toast Customizado (substitui alert) -->
+    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Modal Customizado de Confirmação / Recusa -->
+    <div id="action-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl shadow-xl max-w-md w-full p-6 fade-in border border-sand">
+            <div class="flex items-start justify-between mb-4">
+                <div>
+                    <h3 id="modal-title" class="text-lg font-semibold text-ink">Confirmar ação</h3>
+                    <p id="modal-subtitle" class="text-sm text-muted mt-1"></p>
+                </div>
+                <button onclick="closeModal()" class="p-2 rounded-full hover:bg-sand text-muted transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="modal-input-wrapper" class="mb-5 hidden">
+                <label for="modal-note-input" class="block text-sm font-medium text-ink mb-1.5">Observação / Motivo (opcional)</label>
+                <textarea id="modal-note-input" rows="3" placeholder="Ex: Manutenção programada neste horário..." class="w-full rounded-2xl border border-sand bg-cream/60 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition"></textarea>
+            </div>
+            <div class="flex gap-3 justify-end">
+                <button onclick="closeModal()" class="px-5 py-2.5 rounded-2xl text-sm font-medium text-ink bg-sand hover:bg-[#E7DAD3] transition">
+                    Cancelar
+                </button>
+                <button id="modal-confirm-btn" class="px-5 py-2.5 rounded-2xl text-sm font-medium text-white bg-terracotta hover:bg-terracotta-hover transition shadow-sm">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tela de Carregamento Inicial -->
+    <div id="loading-screen" class="fixed inset-0 z-40 bg-cream flex flex-col items-center justify-center p-6 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-terracotta/10 flex items-center justify-center text-terracotta mb-4 animate-pulse">
+            <i data-lucide="sparkles" class="w-6 h-6"></i>
+        </div>
+        <h1 class="text-lg font-semibold text-wine">Espaço Mulher</h1>
+        <p class="text-sm text-muted mt-1">Conectando à agenda do condomínio...</p>
+    </div>
+
+    <!-- Cabeçalho Principal (Exibido quando logado) -->
+    <header id="app-header" class="hidden sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-sand">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-2xl bg-white border border-sand flex items-center justify-center shrink-0 shadow-sm overflow-hidden p-0.5">
+                    <img src="unnamed_2.jpg" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" alt="New Home Jardim Botânico" class="w-full h-full object-contain rounded-xl">
+                    <div class="hidden w-full h-full rounded-xl bg-cream items-center justify-center">
+                        <svg viewBox="0 0 100 100" class="w-9 h-9" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="50" cy="50" r="46" fill="#F9F6E8" stroke="#E4ECE2" stroke-width="2"/>
+                            <path d="M26 70 Q20 45 36 28 Q30 48 38 72 Z" fill="#1B6B3B"/>
+                            <path d="M34 72 Q28 52 42 36 Q38 54 44 74 Z" fill="#4B8B5F"/>
+                            <text x="58" y="48" font-family="Inter, sans-serif" font-size="14" font-weight="700" font-style="italic" fill="#1B6B3B" text-anchor="middle">New</text>
+                            <text x="58" y="64" font-family="Inter, sans-serif" font-size="15" font-weight="800" fill="#0F4524" text-anchor="middle">Home</text>
+                            <circle cx="80" cy="24" r="6" fill="#D9B70D"/>
+                            <circle cx="76" cy="80" r="5" fill="#2B6CB0"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base sm:text-lg font-semibold text-wine leading-tight truncate">Espaço Mulher • New Home</h1>
+                    <p id="header-user-info" class="text-xs text-muted truncate">Morador(a)</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- Botão de alternar modo (para demonstração/gestor) -->
+                <button id="toggle-role-btn" onclick="toggleAdminView()" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-terracotta-light text-wine hover:bg-[#EDD8D5] transition">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span id="toggle-role-label">Painel Gestor</span>
+                </button>
+                <button onclick="handleLogout()" title="Sair da conta" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-sand text-ink hover:bg-[#E7DAD3] transition">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Sair</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- 1. TELA DE AUTENTICAÇÃO (LOGIN / CADASTRO) -->
+        <section id="auth-view" class="hidden max-w-md mx-auto py-4 sm:py-10 fade-in">
+            <div class="text-center mb-8">
+                <div class="w-28 h-28 rounded-full bg-white border-2 border-sand flex items-center justify-center mx-auto mb-4 shadow-md shadow-terracotta/15 overflow-hidden p-1.5">
+                    <img src="unnamed_2.jpg" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" alt="New Home Jardim Botânico" class="w-full h-full object-contain rounded-full">
+                    <div class="hidden w-full h-full rounded-full bg-cream items-center justify-center">
+                        <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="60" cy="60" r="56" fill="#F9F6E8" stroke="#E4ECE2" stroke-width="2"/>
+                            <!-- Folhas verdes estilizadas -->
+                            <path d="M26 84 Q16 54 38 30 Q28 56 42 86 Z" fill="#1B6B3B"/>
+                            <path d="M36 86 Q28 60 46 40 Q38 62 50 88 Z" fill="#6BB33E"/>
+                            <!-- Texto New Home Jardim Botânico -->
+                            <text x="68" y="48" font-family="Inter, sans-serif" font-size="16" font-weight="700" font-style="italic" fill="#1B6B3B" text-anchor="middle">New</text>
+                            <text x="70" y="66" font-family="Inter, sans-serif" font-size="19" font-weight="800" fill="#0F4524" text-anchor="middle">Home</text>
+                            <text x="68" y="79" font-family="Inter, sans-serif" font-size="8.5" font-weight="600" fill="#4B8B5F" text-anchor="middle">Jardim Botânico</text>
+                            <!-- Detalhes flor amarela e borboleta azul -->
+                            <circle cx="60" cy="18" r="6" fill="#F2E23B"/>
+                            <circle cx="96" cy="28" r="6" fill="#E8D81A"/>
+                            <circle cx="88" cy="96" r="7" fill="#2B6CB0"/>
+                        </svg>
+                    </div>
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-semibold text-wine tracking-tight">Espaço Mulher</h1>
+                <p class="text-xs font-medium text-terracotta uppercase tracking-wider mt-1">New Home Jardim Botânico</p>
+                <p class="text-sm text-muted mt-2 max-w-xs mx-auto">Reserve seu horário de forma simples, organizada e exclusiva para moradores do condomínio.</p>
+            </div>
+
+            <div class="bg-white rounded-3xl shadow-sm border border-sand p-6 sm:p-8">
+                <!-- Abas Login / Cadastro -->
+                <div class="grid grid-cols-2 p-1 rounded-2xl bg-cream mb-6">
+                    <button id="tab-login" onclick="switchAuthTab('login')" class="py-2.5 text-sm font-medium rounded-xl transition bg-white text-wine shadow-sm">
+                        Entrar
+                    </button>
+                    <button id="tab-register" onclick="switchAuthTab('register')" class="py-2.5 text-sm font-medium rounded-xl transition text-muted hover:text-ink">
+                        Cadastrar
+                    </button>
+                </div>
+
+                <!-- Formulário de Login -->
+                <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-muted uppercase tracking-wider mb-1.5">WhatsApp (ou E-mail do Gestor)</label>
+                        <input type="text" id="login-identifier" required placeholder="(11) 99999-9999 ou e-mail" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-muted uppercase tracking-wider mb-1.5">Senha</label>
+                        <input type="password" id="login-password" required placeholder="••••••••" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                    </div>
+                    <button type="submit" class="w-full py-3.5 rounded-2xl bg-terracotta hover:bg-terracotta-hover text-white font-medium text-sm transition shadow-sm flex items-center justify-center gap-2">
+                        <span>Acessar Agenda</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </form>
+
+                <!-- Formulário de Cadastro de Morador (sem e-mail) -->
+                <form id="register-form" onsubmit="handleRegister(event)" class="hidden space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-medium text-muted uppercase tracking-wider mb-1">Nome Completo</label>
+                        <input type="text" id="reg-name" required placeholder="Ex: Maria Silva" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-muted uppercase tracking-wider mb-1">Bloco / Apto</label>
+                            <input type="text" id="reg-unit" required placeholder="Ex: Bloco B - 42" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-muted uppercase tracking-wider mb-1">WhatsApp</label>
+                            <input type="tel" id="reg-phone" required placeholder="(11) 99999-9999" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-muted uppercase tracking-wider mb-1">Senha</label>
+                        <input type="password" id="reg-password" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                    </div>
+                    <button type="submit" class="w-full py-3.5 rounded-2xl bg-terracotta hover:bg-terracotta-hover text-white font-medium text-sm transition shadow-sm mt-2">
+                        Criar Cadastro de Morador
+                    </button>
+                </form>
+
+                <!-- Aviso discreto sobre acesso de gestão -->
+                <div class="mt-6 pt-5 border-t border-sand text-center">
+                    <p class="text-[11px] text-muted leading-relaxed">
+                        Condomínio <span class="font-medium text-wine">New Home Jardim Botânico</span>.<br>
+                        Moradores entram usando o <strong>WhatsApp</strong> e a senha cadastrada.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. ÁREA DO MORADOR (AGENDA E NOVA RESERVA) -->
+        <section id="resident-view" class="hidden space-y-6 fade-in">
+            <!-- Botão Mobile para Gestor -->
+            <div id="mobile-admin-banner" class="hidden sm:hidden bg-terracotta-light border border-terracotta/20 rounded-2xl p-3 flex items-center justify-between">
+                <span class="text-xs font-medium text-wine">Você está logado(a) como Gestor(a)</span>
+                <button onclick="toggleAdminView()" class="text-xs font-semibold text-white bg-terracotta px-3 py-1.5 rounded-xl">
+                    Abrir Painel
+                </button>
+            </div>
+
+            <!-- Boas-vindas -->
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-semibold text-wine">Agendar Horário</h2>
+                    <p class="text-sm text-muted mt-1">Escolha uma data e o período desejado para reservar o espaço.</p>
+                </div>
+                <div class="flex items-center gap-3 text-xs text-muted bg-white px-4 py-2 rounded-2xl border border-sand self-start">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Livre</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Pendente</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> Reservado</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Coluna Esquerda: Formulário de Nova Reserva -->
+                <div class="lg:col-span-7 bg-white rounded-3xl border border-sand p-5 sm:p-6 shadow-sm">
+                    <form id="booking-form" onsubmit="handleCreateBooking(event)" class="space-y-5">
+                        <!-- Seleção Obrigatória de Espaço / Estação -->
+                        <div>
+                            <label for="booking-space" class="block text-sm font-medium text-ink mb-2 flex items-center gap-2">
+                                <i data-lucide="sparkles" class="w-4 h-4 text-terracotta"></i>
+                                Escolha o espaço / estação <span class="text-rose-600">*</span>
+                            </label>
+                            <select id="booking-space" required onchange="renderTimeSlots()" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-3 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                                <option value="">Selecione um espaço...</option>
+                                <option value="Espaço Manicure">Espaço Manicure</option>
+                                <option value="Espaço Cabelo - Cadeira 1">Espaço Cabelo - Cadeira 1</option>
+                                <option value="Espaço Cabelo - Cadeira 2">Espaço Cabelo - Cadeira 2</option>
+                                <option value="Espaço Massagem - Cama 1">Espaço Massagem - Cama 1</option>
+                                <option value="Espaço Massagem - Cama 2">Espaço Massagem - Cama 2</option>
+                            </select>
+                        </div>
+
+                        <!-- Seleção de Data -->
+                        <div>
+                            <label for="booking-date" class="block text-sm font-medium text-ink mb-2 flex items-center gap-2">
+                                <i data-lucide="calendar" class="w-4 h-4 text-terracotta"></i>
+                                Selecione a data <span class="text-rose-600">*</span>
+                            </label>
+                            <input type="date" id="booking-date" required onchange="renderTimeSlots()" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-3 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                        </div>
+
+                        <!-- Seleção de Período / Horário -->
+                        <div>
+                            <label class="block text-sm font-medium text-ink mb-2 flex items-center gap-2">
+                                <i data-lucide="clock" class="w-4 h-4 text-terracotta"></i>
+                                Escolha o período disponível <span class="text-rose-600">*</span>
+                            </label>
+                            <div id="slots-container" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <!-- Renderizado via JS -->
+                            </div>
+                            <input type="hidden" id="selected-slot" required>
+                        </div>
+
+                        <!-- Motivo / Serviço opcional -->
+                        <div>
+                            <label for="booking-reason" class="block text-sm font-medium text-ink mb-2 flex items-center gap-2">
+                                <i data-lucide="heart-handshake" class="w-4 h-4 text-terracotta"></i>
+                                Serviço ou motivo <span class="text-xs text-muted font-normal">(opcional)</span>
+                            </label>
+                            <input type="text" id="booking-reason" maxlength="100" placeholder="Ex: Manicure, estética, reunião ou cuidado pessoal" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                        </div>
+
+                        <button type="submit" id="submit-booking-btn" class="w-full py-3.5 rounded-2xl bg-terracotta hover:bg-terracotta-hover text-white font-medium text-sm transition shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                            <span>Solicitar Reserva</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Coluna Direita: Minhas Reservas -->
+                <div class="lg:col-span-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-lg font-semibold text-wine">Minhas Reservas</h3>
+                        <span id="my-bookings-count" class="text-xs font-medium px-2.5 py-1 rounded-full bg-sand text-ink">0</span>
+                    </div>
+                    <div id="my-bookings-list" class="space-y-3 max-h-[500px] overflow-y-auto pr-1">
+                        <!-- Renderizado via JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. PAINEL DO GESTOR / ADMINISTRAÇÃO -->
+        <section id="admin-view" class="hidden space-y-6 fade-in">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl border border-sand p-5 sm:p-6 shadow-sm">
+                <div>
+                    <div class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-terracotta mb-1">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        Administração
+                    </div>
+                    <h2 class="text-xl sm:text-2xl font-semibold text-wine">Painel do Gestor</h2>
+                    <p class="text-sm text-muted mt-0.5">Aprove ou recuse solicitações e acompanhe os moradores cadastrados.</p>
+                </div>
+                <button onclick="toggleAdminView()" class="self-start sm:self-center inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-sand hover:bg-[#E7DAD3] text-ink text-sm font-medium transition">
+                    <i data-lucide="calendar" class="w-4 h-4"></i>
+                    <span>Voltar para Agenda</span>
+                </button>
+            </div>
+
+            <!-- Cards de Resumo -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                <div class="bg-white rounded-3xl border border-sand p-4">
+                    <p class="text-xs text-muted font-medium">Pendentes</p>
+                    <p id="stat-pending" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+                </div>
+                <div class="bg-white rounded-3xl border border-sand p-4">
+                    <p class="text-xs text-muted font-medium">Aprovadas</p>
+                    <p id="stat-approved" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+                </div>
+                <div class="bg-white rounded-3xl border border-sand p-4">
+                    <p class="text-xs text-muted font-medium">Recusadas</p>
+                    <p id="stat-rejected" class="text-2xl font-bold text-rose-600 mt-1">0</p>
+                </div>
+                <div class="bg-white rounded-3xl border border-sand p-4">
+                    <p class="text-xs text-muted font-medium">Moradores</p>
+                    <p id="stat-residents" class="text-2xl font-bold text-wine mt-1">0</p>
+            <!-- Abas do Gestor: Reservas vs Moradores vs Configurações -->
+            <div class="flex gap-2 border-b border-sand pb-3 overflow-x-auto">
+                <button id="admin-tab-bookings" onclick="switchAdminTab('bookings')" class="px-4 py-2 rounded-xl text-sm font-medium bg-wine text-white transition whitespace-nowrap">
+                    Solicitações de Reserva
+                </button>
+                <button id="admin-tab-residents" onclick="switchAdminTab('residents')" class="px-4 py-2 rounded-xl text-sm font-medium bg-white border border-sand text-ink hover:bg-sand transition whitespace-nowrap">
+                    Moradores Cadastrados
+                </button>
+                <button id="admin-tab-settings" onclick="switchAdminTab('settings')" class="px-4 py-2 rounded-xl text-sm font-medium bg-white border border-sand text-ink hover:bg-sand transition whitespace-nowrap">
+                    Gestores e Senha
+                </button>
+            </div>
+
+            <!-- Sub-seção: Lista de Reservas -->
+            <div id="admin-bookings-section" class="space-y-4">
+                <!-- Filtros de Status e Espaço -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="setAdminFilter('pendente')" data-filter="pendente" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200 transition">Pendentes</button>
+                        <button onclick="setAdminFilter('aprovado')" data-filter="aprovado" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-muted border border-sand hover:bg-sand transition">Aprovadas</button>
+                        <button onclick="setAdminFilter('recusado')" data-filter="recusado" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-muted border border-sand hover:bg-sand transition">Recusadas</button>
+                        <button onclick="setAdminFilter('todas')" data-filter="todas" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-muted border border-sand hover:bg-sand transition">Todas</button>
+                    </div>
+                    <select id="admin-space-filter" onchange="renderAdminBookings()" class="rounded-2xl border border-sand bg-white px-3.5 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                        <option value="todos">Todos os espaços</option>
+                        <option value="Espaço Manicure">Espaço Manicure</option>
+                        <option value="Espaço Cabelo - Cadeira 1">Espaço Cabelo - Cadeira 1</option>
+                        <option value="Espaço Cabelo - Cadeira 2">Espaço Cabelo - Cadeira 2</option>
+                        <option value="Espaço Massagem - Cama 1">Espaço Massagem - Cama 1</option>
+                        <option value="Espaço Massagem - Cama 2">Espaço Massagem - Cama 2</option>
+                    </select>
+                </div>
+
+                <div id="admin-bookings-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Renderizado via JS -->
+                </div>
+            </div>
+
+            <!-- Sub-seção: Lista de Moradores -->
+            <div id="admin-residents-section" class="hidden">
+                <div class="bg-white rounded-3xl border border-sand overflow-hidden shadow-sm">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-cream border-b border-sand text-xs uppercase tracking-wider text-muted">
+                                    <th class="px-5 py-3.5 font-medium">Nome</th>
+                                    <th class="px-5 py-3.5 font-medium">Unidade</th>
+                                    <th class="px-5 py-3.5 font-medium">WhatsApp</th>
+                                    <th class="px-5 py-3.5 font-medium">E-mail</th>
+                                    <th class="px-5 py-3.5 font-medium">Perfil</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-residents-tbody" class="divide-y divide-sand text-sm">
+                                <!-- Renderizado via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sub-seção: Configurações do Gestor (Alterar Senha e Adicionar Gestores) -->
+            <div id="admin-settings-section" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Alterar Minha Senha -->
+                <div class="bg-white rounded-3xl border border-sand p-5 sm:p-6 shadow-sm">
+                    <h3 class="text-lg font-semibold text-wine flex items-center gap-2 mb-1">
+                        <i data-lucide="key-round" class="w-5 h-5 text-terracotta"></i>
+                        Alterar minha senha
+                    </h3>
+                    <p class="text-xs text-muted mb-5">Atualize sua senha de acesso ao Painel do Gestor.</p>
+                    <form id="change-password-form" onsubmit="handleChangePassword(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-medium text-muted uppercase tracking-wider mb-1">Nova senha</label>
+                            <input type="password" id="new-password" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-muted uppercase tracking-wider mb-1">Confirmar nova senha</label>
+                            <input type="password" id="confirm-new-password" required minlength="6" placeholder="Repita a nova senha" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                        </div>
+                        <button type="submit" class="w-full py-3 rounded-2xl bg-terracotta hover:bg-terracotta-hover text-white font-medium text-sm transition shadow-sm">
+                            Salvar nova senha
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Inscrever Novo Gestor -->
+                <div class="bg-white rounded-3xl border border-sand p-5 sm:p-6 shadow-sm">
+                    <h3 class="text-lg font-semibold text-wine flex items-center gap-2 mb-1">
+                        <i data-lucide="user-plus" class="w-5 h-5 text-terracotta"></i>
+                        Cadastrar novo gestor
+                    </h3>
+                    <p class="text-xs text-muted mb-5">Adicione outro usuário autorizado a aprovar ou recusar reservas.</p>
+                    <form id="add-admin-form" onsubmit="handleAddAdmin(event)" class="space-y-3.5">
+                        <div>
+                            <label class="block text-xs font-medium text-muted uppercase tracking-wider mb-1">Nome completo</label>
+                            <input type="text" id="admin-name" required placeholder="Ex: João Souza" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-muted uppercase tracking-wider mb-1">E-mail de acesso</label>
+                            <input type="email" id="admin-email" required placeholder="gestor@condominio.com" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-muted uppercase tracking-wider mb-1">Cargo / Unidade</label>
+                                <input type="text" id="admin-unit" required placeholder="Ex: Síndico / Adm" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-muted uppercase tracking-wider mb-1">WhatsApp</label>
+                                <input type="tel" id="admin-phone" required placeholder="(11) 99999-9999" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-muted uppercase tracking-wider mb-1">Senha inicial</label>
+                            <input type="password" id="admin-password" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full rounded-2xl border border-sand bg-cream/50 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta transition">
+                        </div>
+                        <button type="submit" class="w-full py-3 rounded-2xl bg-wine hover:bg-terracotta-hover text-white font-medium text-sm transition shadow-sm">
+                            Adicionar Gestor
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Rodapé Discreto -->
+    <footer class="py-6 text-center text-xs text-muted border-t border-sand/60 mt-auto">
+        Espaço Mulher • Condomínio New Home Jardim Botânico
+    </footer>
+
+    <!-- Firebase & Lógica do Aplicativo -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            signInAnonymously, 
+            signInWithCustomToken, 
+            onAuthStateChanged 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            doc, 
+            setDoc, 
+            addDoc, 
+            updateDoc, 
+            deleteDoc, 
+            onSnapshot 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Configuração do Ambiente (Firebase injetado automaticamente)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'espaco-mulher-condo';
+        const firebaseConfig = {
+  apiKey: "AIzaSyBul5FNSSdw7LMbpsOm5vy9yTLOq4q4vB4",
+  authDomain: "espaco-mulher-newhome.firebaseapp.com",
+  projectId: "espaco-mulher-newhome",
+  storageBucket: "espaco-mulher-newhome.firebasestorage.app",
+  messagingSenderId: "30084327054",
+  appId: "1:30084327054:web:63b106f5539bd7340acbdf"
+}; : null;
+
+        let app, db, auth;
+        let firebaseUser = null;
+        let currentProfile = null; // Perfil logado no sistema do condomínio
+        let allResidents = [];
+        let allBookings = [];
+        let currentAdminFilter = 'pendente';
+        let isAdminViewOpen = false;
+        let pendingModalAction = null;
+
+        // Períodos disponíveis para reserva
+        const TIME_SLOTS = [
+            { id: 'manha', label: 'Manhã', time: '09:00 – 12:00', icon: 'sun' },
+            { id: 'tarde', label: 'Tarde', time: '13:00 – 17:00', icon: 'sunset' },
+            { id: 'noite', label: 'Noite', time: '18:00 – 22:00', icon: 'moon' }
+        ];
+
+        // Espaços / Estações disponíveis para reserva
+        const SPACES = [
+            'Espaço Manicure',
+            'Espaço Cabelo - Cadeira 1',
+            'Espaço Cabelo - Cadeira 2',
+            'Espaço Massagem - Cama 1',
+            'Espaço Massagem - Cama 2'
+        ];
+
+        // E-mails autorizados como Gestor
+        const ADMIN_EMAILS = ['origemdesign@gmail.com'];
+
+        const normalizePhone = (phone) => (phone || '').replace(/\D/g, '');
+
+        const isAdminUser = (profile) => {
+            if (!profile) return false;
+            return profile.role === 'gestor' || ADMIN_EMAILS.includes((profile.email || '').toLowerCase());
+        };
+
+        // Referências das coleções no Firestore
+        const residentsCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'residents');
+        const bookingsCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'bookings');
+
+        // Notificação / Toast customizado
+        window.showToast = (message, type = 'info') => {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                info: 'bg-wine text-white'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-sm font-medium fade-in flex items-center justify-between gap-3 ${colors[type] || colors.info}`;
+            el.innerHTML = `<span>${message}</span>`;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 0.3s';
+                setTimeout(() => el.remove(), 300);
+            }, 3500);
+        };
+
+        window.openModal = ({ title, subtitle, confirmText, showInput = false, onConfirm }) => {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-subtitle').textContent = subtitle;
+            document.getElementById('modal-confirm-btn').textContent = confirmText || 'Confirmar';
+            const inputWrapper = document.getElementById('modal-input-wrapper');
+            const inputEl = document.getElementById('modal-note-input');
+            inputEl.value = '';
+            inputWrapper.classList.toggle('hidden', !showInput);
+            pendingModalAction = onConfirm;
+            const modal = document.getElementById('action-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeModal = () => {
+            const modal = document.getElementById('action-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            pendingModalAction = null;
+        };
+
+        document.getElementById('modal-confirm-btn').addEventListener('click', async () => {
+            if (pendingModalAction) {
+                const note = document.getElementById('modal-note-input').value.trim();
+                await pendingModalAction(note);
+            }
+            window.closeModal();
+        });
+
+        // Formatar data YYYY-MM-DD para DD/MM/YYYY
+        const formatDateBR = (dateStr) => {
+            if (!dateStr) return '';
+            const [y, m, d] = dateStr.split('-');
+            return `${d}/${m}/${y}`;
+        };
+
+        // Obter data de hoje no formato YYYY-MM-DD
+        const getTodayStr = () => {
+            const now = new Date();
+            const offset = now.getTimezoneOffset();
+            const local = new Date(now.getTime() - offset * 60 * 1000);
+            return local.toISOString().split('T')[0];
+        };
+
+        // Inicialização do Firebase
+        async function initApp() {
+            try {
+                if (!firebaseConfig) {
+                    throw new Error("Configuração do Firebase não encontrada neste ambiente.");
+                }
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                // Autenticar sessão Firebase primeiro (Regra 3)
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    firebaseUser = user;
+                    if (user) {
+                        startRealtimeListeners();
+                    }
+                    document.getElementById('loading-screen').classList.add('hidden');
+                    updateMainVisibility();
+                });
+
+                // Configurar data mínima no input de data
+                const dateInput = document.getElementById('booking-date');
+                const today = getTodayStr();
+                dateInput.min = today;
+                dateInput.value = today;
+
+                lucide.createIcons();
+            } catch (err) {
+                console.error("Erro ao inicializar:", err);
+                document.getElementById('loading-screen').innerHTML = `
+                    <div class="max-w-sm bg-white p-6 rounded-3xl border border-sand shadow-sm">
+                        <h2 class="text-wine font-semibold text-lg mb-2">Ops! Erro de conexão</h2>
+                        <p class="text-sm text-muted">Não foi possível conectar ao banco de dados no momento. Tente recarregar a página.</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Sincronização em tempo real com Firestore
+        function startRealtimeListeners() {
+            if (!firebaseUser) return;
+
+            // Listener de Moradores e Gestores
+            onSnapshot(residentsCol(), async (snapshot) => {
+                allResidents = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+
+                // Garante a criação do Gestor padrão caso ainda não exista no banco
+                const hasDefaultAdmin = allResidents.some(r => (r.email || '').toLowerCase() === 'origemdesign@gmail.com');
+                if (!hasDefaultAdmin) {
+                    try {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'residents', 'default-admin-origemdesign'), {
+                            name: 'Gestor Principal',
+                            unit: 'Administração',
+                            phone: '-',
+                            email: 'origemdesign@gmail.com',
+                            password: '123456',
+                            role: 'gestor',
+                            createdAt: new Date().toISOString()
+                        });
+                    } catch (e) {
+                        console.error("Erro ao criar gestor padrão:", e);
+                    }
+                }
+
+                renderAdminResidents();
+                updateAdminStats();
+            }, (error) => {
+                console.error("Erro ao ler moradores:", error);
+            });
+
+            // Listener de Reservas
+            onSnapshot(bookingsCol(), (snapshot) => {
+                allBookings = snapshot.docs
+                    .map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (a.date + a.slotId).localeCompare(b.date + b.slotId));
+                
+                if (currentProfile) {
+                    renderTimeSlots();
+                    renderMyBookings();
+                    renderAdminBookings();
+                    updateAdminStats();
+                }
+            }, (error) => {
+                console.error("Erro ao ler reservas:", error);
+            });
+        }
+
+        // Controle de exibição das telas principais
+        function updateMainVisibility() {
+            const authView = document.getElementById('auth-view');
+            const residentView = document.getElementById('resident-view');
+            const adminView = document.getElementById('admin-view');
+            const header = document.getElementById('app-header');
+            const toggleBtn = document.getElementById('toggle-role-btn');
+            const mobileBanner = document.getElementById('mobile-admin-banner');
+
+            if (!currentProfile) {
+                authView.classList.remove('hidden');
+                residentView.classList.add('hidden');
+                adminView.classList.add('hidden');
+                header.classList.add('hidden');
+                return;
+            }
+
+            authView.classList.add('hidden');
+            header.classList.remove('hidden');
+
+            const isAdmin = isAdminUser(currentProfile);
+            document.getElementById('header-user-info').textContent = `${currentProfile.name} • ${currentProfile.unit}`;
+            
+            toggleBtn.classList.toggle('hidden', !isAdmin);
+            mobileBanner.classList.toggle('hidden', !isAdmin || isAdminViewOpen);
+            document.getElementById('toggle-role-label').textContent = isAdminViewOpen ? 'Modo Morador' : 'Painel Gestor';
+
+            if (isAdmin && isAdminViewOpen) {
+                residentView.classList.add('hidden');
+                adminView.classList.remove('hidden');
+                renderAdminBookings();
+                renderAdminResidents();
+                updateAdminStats();
+            } else {
+                adminView.classList.add('hidden');
+                residentView.classList.remove('hidden');
+                renderTimeSlots();
+                renderMyBookings();
+            }
+            lucide.createIcons();
+        }
+
+        // Alternância entre abas Login e Cadastro
+        window.switchAuthTab = (tab) => {
+            const isLogin = tab === 'login';
+            document.getElementById('login-form').classList.toggle('hidden', !isLogin);
+            document.getElementById('register-form').classList.toggle('hidden', isLogin);
+            
+            const tabLogin = document.getElementById('tab-login');
+            const tabRegister = document.getElementById('tab-register');
+            
+            tabLogin.className = isLogin
+                ? 'py-2.5 text-sm font-medium rounded-xl transition bg-white text-wine shadow-sm'
+                : 'py-2.5 text-sm font-medium rounded-xl transition text-muted hover:text-ink';
+            tabRegister.className = !isLogin
+                ? 'py-2.5 text-sm font-medium rounded-xl transition bg-white text-wine shadow-sm'
+                : 'py-2.5 text-sm font-medium rounded-xl transition text-muted hover:text-ink';
+        };
+
+        // Login do Morador (via WhatsApp) ou Gestor (via E-mail ou WhatsApp)
+        window.handleLogin = (e) => {
+            e.preventDefault();
+            const identifierRaw = document.getElementById('login-identifier').value.trim();
+            const identifierLower = identifierRaw.toLowerCase();
+            const identifierDigits = normalizePhone(identifierRaw);
+            const password = document.getElementById('login-password').value;
+
+            const found = allResidents.find(r => {
+                const emailMatch = r.email && r.email.toLowerCase() === identifierLower;
+                const phoneMatch = identifierDigits.length >= 8 && normalizePhone(r.phone) === identifierDigits;
+                return (emailMatch || phoneMatch) && r.password === password;
+            });
+
+            if (!found) {
+                showToast('Usuário ou senha incorretos. Moradores entram com WhatsApp; gestores com e-mail.', 'error');
+                return;
+            }
+
+            currentProfile = found;
+            isAdminViewOpen = isAdminUser(found);
+            showToast(`Bem-vinda(o), ${found.name.split(' ')[0]}!`, 'success');
+            updateMainVisibility();
+        };
+
+        // Cadastro de Novo Morador (sem e-mail, sempre com perfil 'morador')
+        window.handleRegister = async (e) => {
+            e.preventDefault();
+            if (!firebaseUser) return;
+
+            const name = document.getElementById('reg-name').value.trim();
+            const unit = document.getElementById('reg-unit').value.trim();
+            const phone = document.getElementById('reg-phone').value.trim();
+            const phoneDigits = normalizePhone(phone);
+            const password = document.getElementById('reg-password').value;
+
+            if (phoneDigits.length < 8) {
+                showToast('Por favor, informe um número de WhatsApp válido.', 'warning');
+                return;
+            }
+
+            const exists = allResidents.some(r => normalizePhone(r.phone) === phoneDigits);
+            if (exists) {
+                showToast('Este WhatsApp já está cadastrado. Tente entrar na aba "Entrar".', 'warning');
+                return;
+            }
+
+            const newProfile = {
+                name,
+                unit,
+                phone,
+                email: '',
+                password,
+                role: 'morador',
+                createdAt: new Date().toISOString()
+            };
+
+            try {
+                const docRef = await addDoc(residentsCol(), newProfile);
+                currentProfile = { id: docRef.id, ...newProfile };
+                isAdminViewOpen = false;
+                showToast('Cadastro realizado com sucesso!', 'success');
+                document.getElementById('register-form').reset();
+                updateMainVisibility();
+            } catch (err) {
+                console.error("Erro ao cadastrar:", err);
+                showToast('Não foi possível concluir o cadastro.', 'error');
+            }
+        };
+
+        window.handleLogout = () => {
+            currentProfile = null;
+            isAdminViewOpen = false;
+            document.getElementById('login-form').reset();
+            updateMainVisibility();
+            showToast('Você saiu da sua conta.');
+        };
+
+        window.toggleAdminView = () => {
+            if (!isAdminUser(currentProfile)) return;
+            isAdminViewOpen = !isAdminViewOpen;
+            updateMainVisibility();
+        };
+
+        // Renderizar Horários Disponíveis na Tela do Morador (por Espaço)
+        window.renderTimeSlots = () => {
+            const container = document.getElementById('slots-container');
+            const selectedSpace = document.getElementById('booking-space').value;
+            const selectedDate = document.getElementById('booking-date').value;
+            const hiddenSlot = document.getElementById('selected-slot');
+            hiddenSlot.value = '';
+
+            if (!selectedSpace) {
+                container.innerHTML = '<p class="text-sm text-muted col-span-3 bg-cream/60 rounded-2xl p-4 border border-sand">Selecione primeiro o espaço desejado para ver os horários disponíveis.</p>';
+                return;
+            }
+
+            if (!selectedDate) {
+                container.innerHTML = '<p class="text-sm text-muted col-span-3">Selecione uma data primeiro.</p>';
+                return;
+            }
+
+            container.innerHTML = TIME_SLOTS.map(slot => {
+                // Verifica se já existe reserva aprovada ou pendente PARA O MESMO ESPAÇO, data e período
+                const existing = allBookings.find(b => 
+                    b.space === selectedSpace &&
+                    b.date === selectedDate && 
+                    b.slotId === slot.id && 
+                    (b.status === 'aprovado' || b.status === 'pendente')
+                );
+
+                const isBlocked = Boolean(existing);
+                const statusBadge = existing 
+                    ? (existing.status === 'aprovado' 
+                        ? '<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Reservado</span>'
+                        : '<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Pendente</span>')
+                    : '<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Livre</span>';
+
+                return `
+                    <button 
+                        type="button"
+                        ${isBlocked ? 'disabled' : `onclick="selectTimeSlot('${slot.id}', this)"`}
+                        class="slot-card text-left p-4 rounded-2xl border transition flex flex-col gap-2 ${
+                            isBlocked 
+                            ? 'bg-cream/60 border-sand opacity-70 cursor-not-allowed' 
+                            : 'bg-white border-sand hover:border-terracotta hover:bg-terracotta-light/30 cursor-pointer'
+                        }"
+                    >
+                        <div class="flex items-center justify-between w-full">
+                            <i data-lucide="${slot.icon}" class="w-4 h-4 ${isBlocked ? 'text-muted' : 'text-terracotta'}"></i>
+                            ${statusBadge}
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-ink">${slot.label}</p>
+                            <p class="text-xs text-muted mt-0.5">${slot.time}</p>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        };
+
+        window.selectTimeSlot = (slotId, btnElement) => {
+            document.getElementById('selected-slot').value = slotId;
+            document.querySelectorAll('.slot-card').forEach(el => {
+                el.classList.remove('ring-2', 'ring-terracotta', 'border-terracotta', 'bg-terracotta-light/40');
+            });
+            btnElement.classList.add('ring-2', 'ring-terracotta', 'border-terracotta', 'bg-terracotta-light/40');
+        };
+
+        // Criar Nova Solicitação de Reserva
+        window.handleCreateBooking = async (e) => {
+            e.preventDefault();
+            if (!firebaseUser || !currentProfile) return;
+
+            const space = document.getElementById('booking-space').value;
+            const date = document.getElementById('booking-date').value;
+            const slotId = document.getElementById('selected-slot').value;
+            const reason = document.getElementById('booking-reason').value.trim();
+
+            if (!space) {
+                showToast('Por favor, escolha o espaço / estação antes de continuar.', 'warning');
+                return;
+            }
+
+            if (!date) {
+                showToast('Por favor, selecione uma data.', 'warning');
+                return;
+            }
+
+            if (!slotId) {
+                showToast('Por favor, selecione um período disponível.', 'warning');
+                return;
+            }
+
+            // Dupla verificação de conflito por espaço
+            const conflict = allBookings.some(b => 
+                b.space === space &&
+                b.date === date && 
+                b.slotId === slotId && 
+                (b.status === 'aprovado' || b.status === 'pendente')
+            );
+            if (conflict) {
+                showToast(`O espaço "${space}" acabou de ser solicitado neste horário.`, 'error');
+                renderTimeSlots();
+                return;
+            }
+
+            const slotInfo = TIME_SLOTS.find(s => s.id === slotId);
+            const newBooking = {
+                residentId: currentProfile.id,
+                residentName: currentProfile.name,
+                residentUnit: currentProfile.unit,
+                residentPhone: currentProfile.phone,
+                space,
+                date,
+                slotId,
+                slotLabel: slotInfo.label,
+                slotTime: slotInfo.time,
+                reason: reason || 'Uso pessoal',
+                status: 'pendente',
+                adminNote: '',
+                createdAt: new Date().toISOString()
+            };
+
+            try {
+                await addDoc(bookingsCol(), newBooking);
+                document.getElementById('booking-reason').value = '';
+                showToast('Solicitação enviada! Aguarde a aprovação do gestor.', 'success');
+                renderTimeSlots();
+            } catch (err) {
+                console.error("Erro ao reservar:", err);
+                showToast('Erro ao registrar reserva.', 'error');
+            }
+        };
+
+        // Renderizar Minhas Reservas
+        function renderMyBookings() {
+            if (!currentProfile) return;
+            const myBookings = allBookings
+                .filter(b => b.residentId === currentProfile.id)
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+            document.getElementById('my-bookings-count').textContent = myBookings.length;
+            const container = document.getElementById('my-bookings-list');
+
+            if (myBookings.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-3xl border border-sand p-6 text-center">
+                        <p class="text-sm text-muted">Você ainda não possui reservas.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const statusConfig = {
+                pendente: { label: 'Pendente', cls: 'bg-amber-100 text-amber-800 border-amber-200' },
+                aprovado: { label: 'Aprovado', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+                recusado: { label: 'Recusado', cls: 'bg-rose-100 text-rose-800 border-rose-200' }
+            };
+
+            container.innerHTML = myBookings.map(b => {
+                const st = statusConfig[b.status] || statusConfig.pendente;
+                return `
+                    <div class="bg-white rounded-2xl border border-sand p-4 shadow-sm transition hover:border-terracotta/40">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <p class="text-xs font-semibold text-terracotta uppercase tracking-wide mb-0.5">${b.space || 'Espaço Mulher'}</p>
+                                <p class="text-sm font-semibold text-ink">${formatDateBR(b.date)} • ${b.slotLabel}</p>
+                                <p class="text-xs text-muted">${b.slotTime}</p>
+                            </div>
+                            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full border ${st.cls}">
+                                ${st.label}
+                            </span>
+                        </div>
+                        <p class="text-xs text-ink/80 mt-2.5 bg-cream px-3 py-2 rounded-xl">
+                            <strong>Motivo:</strong> ${b.reason}
+                        </p>
+                        ${b.adminNote ? `
+                            <p class="text-xs text-wine mt-2 bg-terracotta-light/60 px-3 py-2 rounded-xl">
+                                <strong>Gestor:</strong> ${b.adminNote}
+                            </p>
+                        ` : ''}
+                        ${b.status === 'pendente' ? `
+                            <div class="mt-3 pt-2.5 border-t border-sand flex justify-end">
+                                <button onclick="confirmCancelBooking('${b.id}')" class="text-xs font-medium text-rose-700 hover:text-rose-800 flex items-center gap-1">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    Cancelar solicitação
+                                </button>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        window.confirmCancelBooking = (bookingId) => {
+            openModal({
+                title: 'Cancelar solicitação?',
+                subtitle: 'O horário voltará a ficar disponível para outros moradores.',
+                confirmText: 'Sim, cancelar',
+                onConfirm: async () => {
+                    try {
+                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId));
+                        showToast('Solicitação cancelada.', 'info');
+                    } catch (err) {
+                        console.error(err);
+                        showToast('Erro ao cancelar solicitação.', 'error');
+                    }
+                }
+            });
+        };
+
+        // --- FUNÇÕES DO PAINEL DO GESTOR ---
+        window.switchAdminTab = (tab) => {
+            const isBookings = tab === 'bookings';
+            const isResidents = tab === 'residents';
+            const isSettings = tab === 'settings';
+
+            document.getElementById('admin-bookings-section').classList.toggle('hidden', !isBookings);
+            document.getElementById('admin-residents-section').classList.toggle('hidden', !isResidents);
+            document.getElementById('admin-settings-section').classList.toggle('hidden', !isSettings);
+
+            const activeCls = 'px-4 py-2 rounded-xl text-sm font-medium bg-wine text-white transition whitespace-nowrap';
+            const inactiveCls = 'px-4 py-2 rounded-xl text-sm font-medium bg-white border border-sand text-ink hover:bg-sand transition whitespace-nowrap';
+
+            document.getElementById('admin-tab-bookings').className = isBookings ? activeCls : inactiveCls;
+            document.getElementById('admin-tab-residents').className = isResidents ? activeCls : inactiveCls;
+            document.getElementById('admin-tab-settings').className = isSettings ? activeCls : inactiveCls;
+            lucide.createIcons();
+        };
+
+        // Alterar senha do gestor logado
+        window.handleChangePassword = async (e) => {
+            e.preventDefault();
+            if (!firebaseUser || !currentProfile) return;
+
+            const newPassword = document.getElementById('new-password').value;
+            const confirmPassword = document.getElementById('confirm-new-password').value;
+
+            if (newPassword !== confirmPassword) {
+                showToast('As senhas não coincidem. Digite novamente.', 'warning');
+                return;
+            }
+
+            try {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'residents', currentProfile.id), {
+                    password: newPassword
+                });
+                currentProfile.password = newPassword;
+                document.getElementById('change-password-form').reset();
+                showToast('Sua senha foi alterada com sucesso!', 'success');
+            } catch (err) {
+                console.error("Erro ao alterar senha:", err);
+                showToast('Não foi possível alterar a senha.', 'error');
+            }
+        };
+
+        // Cadastrar novo gestor pelo painel administrativo
+        window.handleAddAdmin = async (e) => {
+            e.preventDefault();
+            if (!firebaseUser || !isAdminUser(currentProfile)) return;
+
+            const name = document.getElementById('admin-name').value.trim();
+            const email = document.getElementById('admin-email').value.trim().toLowerCase();
+            const unit = document.getElementById('admin-unit').value.trim();
+            const phone = document.getElementById('admin-phone').value.trim();
+            const password = document.getElementById('admin-password').value;
+
+            const exists = allResidents.some(r => (r.email || '').toLowerCase() === email);
+            if (exists) {
+                showToast('Já existe um usuário cadastrado com este e-mail.', 'warning');
+                return;
+            }
+
+            const newAdmin = {
+                name,
+                unit,
+                phone,
+                email,
+                password,
+                role: 'gestor',
+                createdAt: new Date().toISOString()
+            };
+
+            try {
+                await addDoc(residentsCol(), newAdmin);
+                document.getElementById('add-admin-form').reset();
+                showToast(`Gestor(a) ${name} cadastrado(a) com sucesso!`, 'success');
+            } catch (err) {
+                console.error("Erro ao cadastrar gestor:", err);
+                showToast('Não foi possível cadastrar o novo gestor.', 'error');
+            }
+        };
+
+        window.setAdminFilter = (filter) => {
+            currentAdminFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                const isActive = btn.dataset.filter === filter;
+                btn.className = isActive
+                    ? 'filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-terracotta text-white border border-terracotta transition'
+                    : 'filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-muted border border-sand hover:bg-sand transition';
+            });
+            renderAdminBookings();
+        };
+
+        function updateAdminStats() {
+            document.getElementById('stat-pending').textContent = allBookings.filter(b => b.status === 'pendente').length;
+            document.getElementById('stat-approved').textContent = allBookings.filter(b => b.status === 'aprovado').length;
+            document.getElementById('stat-rejected').textContent = allBookings.filter(b => b.status === 'recusado').length;
+            document.getElementById('stat-residents').textContent = allResidents.length;
+        }
+
+        function renderAdminBookings() {
+            const container = document.getElementById('admin-bookings-list');
+            const spaceFilterEl = document.getElementById('admin-space-filter');
+            const spaceFilter = spaceFilterEl ? spaceFilterEl.value : 'todos';
+
+            let filtered = currentAdminFilter === 'todas'
+                ? allBookings
+                : allBookings.filter(b => b.status === currentAdminFilter);
+
+            if (spaceFilter !== 'todos') {
+                filtered = filtered.filter(b => b.space === spaceFilter);
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full bg-white rounded-3xl border border-sand p-8 text-center">
+                        <p class="text-sm text-muted">Nenhuma reserva encontrada neste filtro.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const statusConfig = {
+                pendente: { label: 'Pendente', cls: 'bg-amber-100 text-amber-800 border-amber-200' },
+                aprovado: { label: 'Aprovado', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+                recusado: { label: 'Recusado', cls: 'bg-rose-100 text-rose-800 border-rose-200' }
+            };
+
+            container.innerHTML = filtered.map(b => {
+                const st = statusConfig[b.status] || statusConfig.pendente;
+                return `
+                    <div class="bg-white rounded-3xl border border-sand p-5 shadow-sm flex flex-col justify-between gap-4">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-3">
+                                <div>
+                                    <span class="inline-block text-[11px] font-semibold text-wine bg-terracotta-light px-2.5 py-0.5 rounded-full mb-1.5">${b.space || 'Espaço Mulher'}</span>
+                                    <p class="text-base font-semibold text-wine">${formatDateBR(b.date)} • ${b.slotLabel}</p>
+                                    <p class="text-xs text-muted">${b.slotTime}</p>
+                                </div>
+                                <span class="text-xs font-semibold px-3 py-1 rounded-full border ${st.cls}">
+                                    ${st.label}
+                                </span>
+                            </div>
+                            <div class="space-y-1.5 text-sm">
+                                <p class="text-ink font-medium">${b.residentName} <span class="text-muted font-normal">(${b.residentUnit})</span></p>
+                                <p class="text-xs text-muted flex items-center gap-1.5">
+                                    <i data-lucide="phone" class="w-3.5 h-3.5"></i> ${b.residentPhone}
+                                </p>
+                                <p class="text-xs text-ink/80 bg-cream px-3 py-2 rounded-xl mt-2">
+                                    <strong>Motivo:</strong> ${b.reason}
+                                </p>
+                                ${b.adminNote ? `
+                                    <p class="text-xs text-wine bg-terracotta-light/60 px-3 py-2 rounded-xl mt-1.5">
+                                        <strong>Obs:</strong> ${b.adminNote}
+                                    </p>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2.5 pt-3 border-t border-sand">
+                            ${b.status === 'aprovado' ? `
+                                <button onclick="updateBookingStatus('${b.id}', 'pendente')" class="flex-1 py-2.5 px-3 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-medium transition flex items-center justify-center gap-1.5">
+                                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                                    Cancelar aprovação
+                                </button>
+                            ` : ''}
+                            ${b.status !== 'aprovado' ? `
+                                <button onclick="updateBookingStatus('${b.id}', 'aprovado')" class="flex-1 py-2.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition flex items-center justify-center gap-1.5">
+                                    <i data-lucide="check" class="w-4 h-4"></i>
+                                    Aprovar
+                                </button>
+                            ` : ''}
+                            ${b.status !== 'recusado' ? `
+                                <button onclick="updateBookingStatus('${b.id}', 'recusado')" class="flex-1 py-2.5 px-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-medium transition flex items-center justify-center gap-1.5">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                    Recusar
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        window.updateBookingStatus = (bookingId, newStatus) => {
+            const modalConfig = {
+                aprovado: {
+                    title: 'Aprovar reserva?',
+                    subtitle: 'O horário ficará confirmado e bloqueado para outros moradores.',
+                    confirmText: 'Confirmar Aprovação',
+                    toast: 'Reserva aprovada com sucesso!',
+                    toastType: 'success'
+                },
+                pendente: {
+                    title: 'Cancelar aprovação?',
+                    subtitle: 'A reserva voltará para o status Pendente. Você pode informar um motivo opcional para o(a) morador(a).',
+                    confirmText: 'Sim, voltar para Pendente',
+                    toast: 'Aprovação cancelada. A reserva voltou para Pendente.',
+                    toastType: 'warning'
+                },
+                recusado: {
+                    title: 'Recusar reserva?',
+                    subtitle: 'Você pode informar um motivo opcional para o(a) morador(a).',
+                    confirmText: 'Confirmar Recusa',
+                    toast: 'Reserva recusada.',
+                    toastType: 'info'
+                }
+            };
+
+            const cfg = modalConfig[newStatus] || modalConfig.pendente;
+
+            openModal({
+                title: cfg.title,
+                subtitle: cfg.subtitle,
+                confirmText: cfg.confirmText,
+                showInput: true,
+                onConfirm: async (note) => {
+                    try {
+                        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId), {
+                            status: newStatus,
+                            adminNote: note
+                        });
+                        showToast(cfg.toast, cfg.toastType);
+                    } catch (err) {
+                        console.error(err);
+                        showToast('Erro ao atualizar o status da reserva.', 'error');
+                    }
+                }
+            });
+        };
+
+        function renderAdminResidents() {
+            const tbody = document.getElementById('admin-residents-tbody');
+            if (!tbody) return;
+
+            if (allResidents.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="px-5 py-6 text-center text-muted">Nenhum morador cadastrado ainda.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = allResidents.map(r => `
+                <tr class="hover:bg-cream/50 transition">
+                    <td class="px-5 py-3.5 font-medium text-ink">${r.name}</td>
+                    <td class="px-5 py-3.5 text-muted">${r.unit}</td>
+                    <td class="px-5 py-3.5 text-muted">${r.phone || '—'}</td>
+                    <td class="px-5 py-3.5 text-muted">${r.email || '—'}</td>
+                    <td class="px-5 py-3.5">
+                        <span class="text-xs font-medium px-2.5 py-1 rounded-full ${r.role === 'gestor' ? 'bg-terracotta-light text-wine' : 'bg-sand text-ink'}">
+                            ${r.role === 'gestor' ? 'Gestor' : 'Morador'}
+                        </span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Iniciar aplicativo quando a página carregar
+        window.onload = initApp;
+    </script>
+</body>
+</html>
