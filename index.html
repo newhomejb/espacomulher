@@ -428,6 +428,30 @@
                         </select>
                     </div>
                 </div>
+                <div id="admin-bookings-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Renderizado via JS -->
+                </div>
+            </div>
+
+            <!-- Sub-seção: Lista de Moradores Cadastrados -->
+            <div id="admin-residents-section" class="hidden bg-white rounded-3xl border border-sand overflow-hidden shadow-sm">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-cream text-muted text-xs uppercase tracking-wider border-b border-sand">
+                            <tr>
+                                <th class="px-5 py-3.5 font-medium">Nome</th>
+                                <th class="px-5 py-3.5 font-medium">Unidade</th>
+                                <th class="px-5 py-3.5 font-medium">WhatsApp</th>
+                                <th class="px-5 py-3.5 font-medium">E-mail</th>
+                                <th class="px-5 py-3.5 font-medium">Perfil</th>
+                                <th class="px-5 py-3.5 font-medium text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-residents-tbody" class="divide-y divide-sand">
+                            <!-- Renderizado via JS -->
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <!-- Sub-seção: Configurações do Gestor (Alterar Senha e Adicionar Gestores) -->
@@ -1155,16 +1179,271 @@
             lucide.createIcons();
         };
 
+        // Atualizar contadores de resumo no Painel do Gestor
+        window.updateAdminStats = () => {
+            const pendingCount = allBookings.filter(b => b.status === 'pendente').length;
+            const approvedCount = allBookings.filter(b => b.status === 'aprovado').length;
+            const rejectedCount = allBookings.filter(b => b.status === 'recusado').length;
+            const residentsCount = allResidents.length;
+
+            const statPending = document.getElementById('stat-pending');
+            const statApproved = document.getElementById('stat-approved');
+            const statRejected = document.getElementById('stat-rejected');
+            const statResidents = document.getElementById('stat-residents');
+            const clearRejectedBtn = document.getElementById('clear-rejected-btn');
+
+            if (statPending) statPending.textContent = pendingCount;
+            if (statApproved) statApproved.textContent = approvedCount;
+            if (statRejected) statRejected.textContent = rejectedCount;
+            if (statResidents) statResidents.textContent = residentsCount;
+
+            if (clearRejectedBtn) {
+                clearRejectedBtn.classList.toggle('hidden', rejectedCount === 0);
+                clearRejectedBtn.classList.toggle('inline-flex', rejectedCount > 0);
+            }
+        };
+
+        // Filtrar reservas por status no Painel do Gestor
+        window.setAdminFilter = (filter) => {
+            currentAdminFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                const isActive = btn.dataset.filter === filter;
+                if (isActive) {
+                    const activeStyles = {
+                        pendente: 'bg-amber-100 text-amber-800 border-amber-200',
+                        aprovado: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+                        recusado: 'bg-rose-100 text-rose-800 border-rose-200',
+                        todas: 'bg-wine text-white border-wine'
+                    };
+                    btn.className = `filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium border transition ${activeStyles[filter] || activeStyles.todas}`;
+                } else {
+                    btn.className = 'filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-muted border border-sand hover:bg-sand transition';
+                }
+            });
+            renderAdminBookings();
+        };
+
+        // Zerar todas as reservas recusadas
+        window.confirmClearRejected = () => {
+            const rejected = allBookings.filter(b => b.status === 'recusado');
+            if (rejected.length === 0) return;
+
+            openModal({
+                title: 'Zerar reservas recusadas?',
+                subtitle: `Tem certeza que deseja excluir permanentemente ${rejected.length} reserva(s) recusada(s)?`,
+                confirmText: 'Sim, zerar tudo',
+                onConfirm: async () => {
+                    try {
+                        await Promise.all(
+                            rejected.map(b => deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', b.id)))
+                        );
+                        showToast('Reservas recusadas removidas com sucesso.', 'success');
+                    } catch (err) {
+                        console.error('Erro ao zerar recusadas:', err);
+                        showToast('Erro ao remover reservas recusadas.', 'error');
+                    }
+                }
+            });
+        };
+
+        // Renderizar Reservas no Painel do Gestor
+        window.renderAdminBookings = () => {
+            const container = document.getElementById('admin-bookings-list');
+            if (!container) return;
+
+            const spaceFilterEl = document.getElementById('admin-space-filter');
+            const spaceFilter = spaceFilterEl ? spaceFilterEl.value : 'todos';
+
+            let filtered = allBookings;
+            if (currentAdminFilter !== 'todas') {
+                filtered = filtered.filter(b => b.status === currentAdminFilter);
+            }
+            if (spaceFilter !== 'todos') {
+                filtered = filtered.filter(b => b.space === spaceFilter);
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full bg-white rounded-3xl border border-sand p-8 text-center">
+                        <p class="text-sm text-muted">Nenhuma reserva encontrada para os filtros selecionados.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const statusConfig = {
+                pendente: { label: 'Pendente', cls: 'bg-amber-100 text-amber-800 border-amber-200' },
+                aprovado: { label: 'Aprovado', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+                recusado: { label: 'Recusado', cls: 'bg-rose-100 text-rose-800 border-rose-200' }
+            };
+
+            container.innerHTML = filtered.map(b => {
+                const st = statusConfig[b.status] || statusConfig.pendente;
+                return `
+                    <div class="bg-white rounded-3xl border border-sand p-5 shadow-sm flex flex-col justify-between gap-4">
+                        <div class="space-y-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <span class="text-[11px] font-semibold text-wine bg-terracotta-light px-2.5 py-1 rounded-full">
+                                    ${b.space || 'Espaço Mulher'}
+                                </span>
+                                <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full border ${st.cls}">
+                                    ${st.label}
+                                </span>
+                            </div>
+                            <div>
+                                <p class="text-base font-semibold text-ink">${formatDateBR(b.date)} • ${b.slotLabel}</p>
+                                <p class="text-xs text-muted">${b.slotTime}</p>
+                            </div>
+                            <div class="text-xs text-ink/90 bg-cream/70 rounded-2xl p-3 space-y-1">
+                                <p><strong>Morador(a):</strong> ${b.residentName} (${b.residentUnit})</p>
+                                <p><strong>WhatsApp:</strong> ${b.residentPhone || '—'}</p>
+                                <p><strong>Motivo:</strong> ${b.reason || 'Uso pessoal'}</p>
+                            </div>
+                            ${b.adminNote ? `
+                                <p class="text-xs text-wine bg-terracotta-light/60 px-3 py-2 rounded-xl">
+                                    <strong>Obs. Gestor:</strong> ${b.adminNote}
+                                </p>
+                            ` : ''}
+                        </div>
+
+                        <div class="flex flex-wrap gap-2 pt-3 border-t border-sand">
+                            ${b.status !== 'aprovado' ? `
+                                <button onclick="updateBookingStatus('${b.id}', 'aprovado')" class="flex-1 min-w-[100px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                    Aprovar
+                                </button>
+                            ` : `
+                                <button onclick="confirmRevokeApproval('${b.id}')" class="flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-200 transition">
+                                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                                    Cancelar aprovação
+                                </button>
+                            `}
+                            ${b.status !== 'recusado' ? `
+                                <button onclick="confirmRejectBooking('${b.id}')" class="flex-1 min-w-[100px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                    Recusar
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        };
+
+        window.updateBookingStatus = async (bookingId, status, adminNote = '') => {
+            if (!isAdminUser(currentProfile)) return;
+            try {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId), {
+                    status,
+                    adminNote
+                });
+                const msg = status === 'aprovado' ? 'Reserva aprovada!' : status === 'recusado' ? 'Reserva recusada.' : 'Aprovação cancelada. Reserva voltou para pendente.';
+                showToast(msg, status === 'aprovado' ? 'success' : 'info');
+            } catch (err) {
+                console.error('Erro ao atualizar reserva:', err);
+                showToast('Não foi possível atualizar a reserva.', 'error');
+            }
+        };
+
+        window.confirmRejectBooking = (bookingId) => {
+            openModal({
+                title: 'Recusar reserva?',
+                subtitle: 'Você pode informar um motivo opcional para o(a) morador(a).',
+                confirmText: 'Recusar reserva',
+                showInput: true,
+                onConfirm: async (note) => {
+                    await window.updateBookingStatus(bookingId, 'recusado', note);
+                }
+            });
+        };
+
+        window.confirmRevokeApproval = (bookingId) => {
+            openModal({
+                title: 'Cancelar aprovação?',
+                subtitle: 'A reserva voltará para o status Pendente. Se quiser, informe o motivo.',
+                confirmText: 'Confirmar cancelamento',
+                showInput: true,
+                onConfirm: async (note) => {
+                    await window.updateBookingStatus(bookingId, 'pendente', note);
+                }
+            });
+        };
+
+        // Renderizar tabela de Moradores Cadastrados
+        window.renderAdminResidents = () => {
+            const tbody = document.getElementById('admin-residents-tbody');
+            if (!tbody) return;
+
+            if (allResidents.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-5 py-8 text-center text-sm text-muted">Nenhum morador cadastrado ainda.</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = allResidents.map(r => {
+                const isDefaultAdmin = (r.email || '').toLowerCase() === 'origemdesign@gmail.com';
+                const isSelf = currentProfile && currentProfile.id === r.id;
+                const roleBadge = isAdminUser(r)
+                    ? '<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-terracotta-light text-wine">Gestor</span>'
+                    : '<span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-cream text-muted border border-sand">Morador</span>';
+
+                return `
+                    <tr class="hover:bg-cream/40 transition">
+                        <td class="px-5 py-3.5 font-medium text-ink">${r.name || '—'}</td>
+                        <td class="px-5 py-3.5 text-muted">${r.unit || '—'}</td>
+                        <td class="px-5 py-3.5 text-muted">${r.phone || '—'}</td>
+                        <td class="px-5 py-3.5 text-muted">${r.email || '—'}</td>
+                        <td class="px-5 py-3.5">${roleBadge}</td>
+                        <td class="px-5 py-3.5 text-right">
+                            ${(isDefaultAdmin || isSelf) ? `
+                                <span class="text-xs text-muted italic">Protegido</span>
+                            ` : `
+                                <button onclick="confirmDeleteResident('${r.id}', '${(r.name || '').replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    Excluir
+                                </button>
+                            `}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        };
+
+        // Excluir cadastro de morador
+        window.confirmDeleteResident = (residentId, residentName) => {
+            openModal({
+                title: 'Excluir cadastro?',
+                subtitle: `Tem certeza que deseja excluir o cadastro de "${residentName}"? Essa ação não pode ser desfeita.`,
+                confirmText: 'Sim, excluir',
+                onConfirm: async () => {
+                    try {
+                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'residents', residentId));
+                        showToast('Cadastro excluído com sucesso.', 'success');
+                    } catch (err) {
+                        console.error('Erro ao excluir morador:', err);
+                        showToast('Erro ao excluir cadastro.', 'error');
+                    }
+                }
+            });
+        };
+
         // Alterar senha do gestor logado
         window.handleChangePassword = async (e) => {
             e.preventDefault();
-            if (!firebaseUser || !currentProfile) return;
+            if (!currentProfile) return;
 
             const newPassword = document.getElementById('new-password').value;
             const confirmPassword = document.getElementById('confirm-new-password').value;
 
             if (newPassword !== confirmPassword) {
-                showToast('As senhas não coincidem. Digite novamente.', 'warning');
+                showToast('As senhas não coincidem.', 'warning');
                 return;
             }
 
@@ -1174,17 +1453,17 @@
                 });
                 currentProfile.password = newPassword;
                 document.getElementById('change-password-form').reset();
-                showToast('Sua senha foi alterada com sucesso!', 'success');
+                showToast('Senha atualizada com sucesso!', 'success');
             } catch (err) {
-                console.error("Erro ao alterar senha:", err);
+                console.error('Erro ao alterar senha:', err);
                 showToast('Não foi possível alterar a senha.', 'error');
             }
         };
 
-        // Cadastrar novo gestor pelo painel administrativo
+        // Cadastrar novo gestor
         window.handleAddAdmin = async (e) => {
             e.preventDefault();
-            if (!firebaseUser || !isAdminUser(currentProfile)) return;
+            if (!isAdminUser(currentProfile)) return;
 
             const name = document.getElementById('admin-name').value.trim();
             const email = document.getElementById('admin-email').value.trim().toLowerCase();
@@ -1194,139 +1473,26 @@
 
             const exists = allResidents.some(r => (r.email || '').toLowerCase() === email);
             if (exists) {
-                showToast('Já existe um usuário cadastrado com este e-mail.', 'warning');
+                showToast('Este e-mail já está cadastrado.', 'warning');
                 return;
             }
-
-            const newAdmin = {
-                name,
-                unit,
-                phone,
-                email,
-                password,
-                role: 'gestor',
-                createdAt: new Date().toISOString()
-            };
 
             try {
-                await addDoc(residentsCol(), newAdmin);
+                await addDoc(residentsCol(), {
+                    name,
+                    email,
+                    unit,
+                    phone,
+                    password,
+                    role: 'gestor',
+                    createdAt: new Date().toISOString()
+                });
                 document.getElementById('add-admin-form').reset();
-                showToast(`Gestor(a) ${name} cadastrado(a) com sucesso!`, 'success');
+                showToast('Novo gestor cadastrado com sucesso!', 'success');
             } catch (err) {
-                console.error("Erro ao cadastrar gestor:", err);
-                showToast('Não foi possível cadastrar o novo gestor.', 'error');
+                console.error('Erro ao cadastrar gestor:', err);
+                showToast('Erro ao cadastrar novo gestor.', 'error');
             }
-        };
-
-        window.setAdminFilter = (filter) => {
-            currentAdminFilter = filter;
-            document.querySelectorAll('.filter-btn').forEach(btn => {
-                const isActive = btn.dataset.filter === filter;
-                btn.className = isActive
-                    ? 'filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-terracotta text-white border border-terracotta transition'
-                    : 'filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-muted border border-sand hover:bg-sand transition';
-            });
-            renderAdminBookings();
-        };
-
-        function updateAdminStats() {
-            const rejectedCount = allBookings.filter(b => b.status === 'recusado').length;
-            document.getElementById('stat-pending').textContent = allBookings.filter(b => b.status === 'pendente').length;
-            document.getElementById('stat-approved').textContent = allBookings.filter(b => b.status === 'aprovado').length;
-            document.getElementById('stat-rejected').textContent = rejectedCount;
-            document.getElementById('stat-residents').textContent = allResidents.length;
-
-            const clearBtn = document.getElementById('clear-rejected-btn');
-            if (clearBtn) {
-                clearBtn.classList.toggle('hidden', rejectedCount === 0);
-                clearBtn.classList.toggle('inline-flex', rejectedCount > 0);
-            }
-        }
-
-        window.confirmClearRejected = () => {
-            const rejectedBookings = allBookings.filter(b => b.status === 'recusado');
-            if (rejectedBookings.length === 0) return;
-
-            openModal({
-                title: 'Zerar reservas recusadas?',
-                subtitle: `Tem certeza que deseja excluir permanentemente ${rejectedBookings.length} reserva(s) recusada(s)?`,
-                confirmText: 'Sim, excluir todas',
-                onConfirm: async () => {
-                    try {
-                        await Promise.all(
-                            rejectedBookings.map(b =>
-                                deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', b.id))
-                            )
-                        );
-                        showToast('Reservas recusadas removidas com sucesso!', 'success');
-                    } catch (err) {
-                        console.error('Erro ao zerar recusadas:', err);
-                        showToast('Não foi possível excluir todas as recusadas.', 'error');
-                    }
-                }
-            });
-        };
-
-        function renderAdminResidents() {
-            const tbody = document.getElementById('admin-residents-tbody');
-            if (!tbody) return;
-
-            if (allResidents.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-6 text-center text-muted">Nenhum morador cadastrado ainda.</td></tr>';
-                return;
-            }
-
-            tbody.innerHTML = allResidents.map(r => {
-                const isSelf = currentProfile && r.id === currentProfile.id;
-                const isDefaultAdmin = (r.email || '').toLowerCase() === 'origemdesign@gmail.com';
-                const canDelete = !isSelf && !isDefaultAdmin;
-                const safeName = (r.name || 'Morador').replace(/'/g, "\\'");
-
-                return `
-                <tr class="hover:bg-cream/50 transition">
-                    <td class="px-5 py-3.5 font-medium text-ink">${r.name}</td>
-                    <td class="px-5 py-3.5 text-muted">${r.unit}</td>
-                    <td class="px-5 py-3.5 text-muted">${r.phone || '—'}</td>
-                    <td class="px-5 py-3.5 text-muted">${r.email || '—'}</td>
-                    <td class="px-5 py-3.5">
-                        <span class="text-xs font-medium px-2.5 py-1 rounded-full ${r.role === 'gestor' ? 'bg-terracotta-light text-wine' : 'bg-sand text-ink'}">
-                            ${r.role === 'gestor' ? 'Gestor' : 'Morador'}
-                        </span>
-                    </td>
-                    <td class="px-5 py-3.5 text-right">
-                        ${canDelete ? `
-                            <button onclick="confirmDeleteResident('${r.id}', '${safeName}')" class="inline-flex items-center gap-1 text-xs font-medium text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 rounded-xl transition">
-                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                <span>Excluir</span>
-                            </button>
-                        ` : `
-                            <span class="text-[11px] text-muted">—</span>
-                        `}
-                    </td>
-                </tr>
-            `;
-            }).join('');
-
-            lucide.createIcons();
-        }
-
-        window.confirmDeleteResident = (residentId, residentName) => {
-            if (!isAdminUser(currentProfile)) return;
-
-            openModal({
-                title: 'Excluir cadastro?',
-                subtitle: `Tem certeza que deseja excluir o cadastro de "${residentName}"? Esta ação não pode ser desfeita.`,
-                confirmText: 'Sim, excluir',
-                onConfirm: async () => {
-                    try {
-                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'residents', residentId));
-                        showToast('Cadastro excluído com sucesso!', 'success');
-                    } catch (err) {
-                        console.error('Erro ao excluir morador:', err);
-                        showToast('Não foi possível excluir o cadastro.', 'error');
-                    }
-                }
-            });
         };
 
         // Iniciar aplicativo quando a página carregar
